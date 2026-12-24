@@ -34,8 +34,6 @@ const (
 )
 
 const (
-	navidromeWebsiteURL = "https://www.navidrome.org"
-
 	// navidromeLogoURL is used as fallback large image when track artwork is unavailable.
 	navidromeLogoURL = "https://raw.githubusercontent.com/navidrome/website/refs/heads/master/assets/icons/logo.webp"
 
@@ -165,11 +163,6 @@ func (p *discordPlugin) PlaybackReport(input scrobbler.PlaybackReportRequest) er
 
 	switch input.State {
 	case statePlaying:
-		// Playback resumed, so cancel any pending pause timeout.
-		if err := cancelPauseTimeout(input.Username); err != nil {
-			return err
-		}
-
 		return p.handlePlayingOrPaused(input)
 
 	case statePaused:
@@ -217,6 +210,14 @@ func (p *discordPlugin) handlePlayingOrPaused(input scrobbler.PlaybackReportRequ
 	clientID, userConfig, err := connectUser(input.Username)
 	if err != nil {
 		return err
+	}
+
+	if !paused {
+		// Playback resumed, so cancel any pending pause timeout only after
+		// confirming that the user is authorized.
+		if err := cancelPauseTimeout(input.Username); err != nil {
+			return err
+		}
 	}
 
 	activityName, statusDisplayType := resolveActivityName(input.Track)
@@ -302,7 +303,10 @@ func schedulePauseTimeout(username string) error {
 	// If a timeout is already scheduled, don't restart it.
 	_, exists, err := host.CacheGetString(cacheKey)
 	if err != nil {
-		return fmt.Errorf("failed to check pause timeout state: %w", err)
+		pdk.Log(
+			pdk.LogDebug,
+			fmt.Sprintf("Could not check pause timeout state for user %s: %v", username, err),
+		)
 	}
 
 	if exists {

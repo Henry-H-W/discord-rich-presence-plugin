@@ -35,6 +35,16 @@ var _ = Describe("discordPlugin", func() {
 		host.SubsonicAPIMock.Calls = nil
 		host.HTTPMock.ExpectedCalls = nil
 		host.HTTPMock.Calls = nil
+		host.CacheMock.On("GetString", mock.MatchedBy(func(key string) bool {
+			return strings.HasPrefix(key, "discord.pause.timeout.")
+		})).Return("", false, nil).Maybe()
+		host.CacheMock.On("SetString", mock.MatchedBy(func(key string) bool {
+			return strings.HasPrefix(key, "discord.pause.timeout.")
+		}), "scheduled", mock.Anything).Return(nil).Maybe()
+		host.CacheMock.On("Remove", mock.MatchedBy(func(key string) bool {
+			return strings.HasPrefix(key, "discord.pause.timeout.")
+		})).Return(nil).Maybe()
+		host.SchedulerMock.On("ScheduleOneTime", int32(pauseTimeoutSeconds), payloadPauseTimeout, mock.Anything).Return("testuser", nil).Maybe()
 	})
 
 	Describe("getConfig", func() {
